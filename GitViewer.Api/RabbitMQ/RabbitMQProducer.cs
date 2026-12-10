@@ -9,12 +9,13 @@ namespace GitViewer.Api.RabbitMQ
     {
         private readonly ILogger<RabbitMQProducer> _logger;
         private readonly ConnectionFactory _factory;
-        private IConnection _connection;
-        private IChannel _channel;
+        private IConnection? _connection;
+        private IChannel? _channel;
         private bool _initialized;
 
         private readonly string _connectionString;
         private readonly IHostEnvironment _environment;
+        private readonly SemaphoreSlim _initializationSemaphore = new SemaphoreSlim(1, 1);
 
         public RabbitMQProducer(IOptions<RabbitMQSettings> settings, ILogger<RabbitMQProducer> logger, IHostEnvironment environment)
         {
@@ -39,28 +40,42 @@ namespace GitViewer.Api.RabbitMQ
             if (_initialized)
                 return;
 
-            _connection = await _factory.CreateConnectionAsync();
-            _channel = await _connection.CreateChannelAsync();
-            await _channel.QueueDeclareAsync(
-                queue: "logs",
-                durable: true,
-                exclusive: false,
-                autoDelete: false,
-                arguments: null
-            );
+            await _initializationSemaphore.WaitAsync();
+            try
+            {
+                if (!_initialized)
+                {
+                    _connection = await _factory.CreateConnectionAsync();
+                    _channel = await _connection.CreateChannelAsync();
 
-            _initialized = true;
-            _logger.LogInformation("RabbitMQ Producer initialized.");
+                await _channel.QueueDeclareAsync(
+                        queue: "logs",
+                        durable: true,
+                        exclusive: false,
+                        autoDelete: false,
+                        arguments: null
+                );
+
+                    _initialized = true;
+                    _logger.LogInformation("RabbitMQ Producer initialized.");
+                }
+            }
+            finally
+            {
+                _initializationSemaphore.Release();
+            }
         }
 
         public async Task SendMessage<T>(LogMessage<T> message)
         {
             await EnsureIntializedAsync();
 
+            var channel = _channel ?? throw new InvalidOperationException("RabbitMQ channel has not been initialized.");
+
             var json = JsonConvert.SerializeObject(message);
             var body = Encoding.UTF8.GetBytes(json);
 
-            await _channel.BasicPublishAsync(exchange: "", routingKey: "logs", mandatory: false, body: body);
+            await channel.BasicPublishAsync(exchange: "", routingKey: "logs", mandatory: false, body: body);
 
             _logger.LogInformation("Message sent to RabbitMQ.");
         }
@@ -71,11 +86,13 @@ namespace GitViewer.Api.RabbitMQ
             {
                 await _channel.CloseAsync();
                 await _channel.DisposeAsync();
+                _initializationSemaphore.Dispose();
             }
             if (_connection != null)
             {
                 await _connection.CloseAsync();
                 await _connection.DisposeAsync();
+                _initializationSemaphore.Dispose();
             }
             _logger.LogInformation("RabbitMQ Producer disposed.");
         }

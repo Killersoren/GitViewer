@@ -12,11 +12,11 @@ var postgres = builder.AddPostgres("postgresViewer")
     .WithHostPort(5432)
     .WithPgAdmin();
 
-var migrations = builder.AddProject<GitViewer_MigrationService>("migrations")
+var migrations =  builder.AddDotnetProject("migrations", "../GitViewer.MigrationService/GitViewer.MigrationService.csproj")
         .WithReference(postgres)
         .WaitFor(postgres);
 
-var gitViewer = builder.AddProject<GitViewer_Api>("GitViewerAPI")
+var gitViewer = builder.AddDotnetProject("GitViewerAPI", "../GitViewer.Api/GitViewer.Api.csproj")
     .WithReference(postgres)
     .WithReference(migrations)
     .WaitFor(migrations);

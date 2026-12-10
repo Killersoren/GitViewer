@@ -26,22 +26,23 @@ namespace GitViewer.Api.Services
         public async Task<Result<Repository>> GetRepoAsync(Guid repoId, Guid? requesterId, string clientIp)
         {
             var repo = await _context.Repository.FindAsync(repoId);
+
             if (repo is null)
             {
                 return Result.Fail("Repo not found");
             }
+
+            bool isOwner = requesterId.HasValue && repo.UserId == requesterId.Value;
 
             if (!repo.IsPublic && !requesterId.HasValue)
             {
                 return Result.Fail("Unauthorized");
             }
 
-            if (!repo.IsPublic && repo.UserId != requesterId.Value)
+            if (!repo.IsPublic && !isOwner)
             {
                 return Result.Fail("Forbidden");
             }
-
-            bool isOwner = repo.UserId == requesterId;
 
             if (!isOwner)
             {
@@ -59,12 +60,14 @@ namespace GitViewer.Api.Services
                 return Result.Fail("Repo not found");
             }
 
+            bool isOwner = requesterId.HasValue && repo.UserId == requesterId.Value;
+
             if (!repo.IsPublic && !requesterId.HasValue)
             {
                 return Result.Fail("Unauthorized");
             }
 
-            if (!repo.IsPublic && repo.UserId != requesterId.Value)
+            if (!repo.IsPublic && !isOwner)
             {
                 return Result.Fail("Forbidden");
             }
@@ -76,7 +79,6 @@ namespace GitViewer.Api.Services
             {
                 return Result.Fail("Invalid share link");
             }
-            bool isOwner = repo.UserId == requesterId;
             if (!isOwner)
             {
                 await _loggingService.LogRepositoryViewedAsyncWithShareLink(repo, shareLinkEntity, requesterId, clientIp);
@@ -95,12 +97,14 @@ namespace GitViewer.Api.Services
                 return Result.Fail("User not found");
             }
 
+            bool isOwner = requesterId.HasValue && user.Id == requesterId.Value;
+
             if (!user.IsPublic && !requesterId.HasValue)
             {
                 return Result.Fail("Unauthorized");
             }
 
-            if (!user.IsPublic && user.Id != requesterId.Value)
+            if (!user.IsPublic && !isOwner)
             {
                 return Result.Fail("Forbidden");
             }
@@ -110,7 +114,6 @@ namespace GitViewer.Api.Services
                 .AsNoTracking()
                 .AsAsyncEnumerable();
 
-            bool isOwner = requesterId.HasValue && user.Id == requesterId.Value;
             if (!isOwner)
             {
                 await _loggingService.LogPublicReposViewedAsync(user, requesterId, clientIp);

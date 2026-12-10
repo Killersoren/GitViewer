@@ -9,6 +9,6 @@ namespace GitViewer.Api.Services.Interfaces
         Task<TokenResponseDto?> LoginAsync(UserDto request);
         Task<TokenResponseDto?> RefreshTokensAsync(string request);
         Task<User> DeleteRefreshTokenAsync(User user);
-        Task<User> GetUserByRefreshTokenAsync(string refreshToken);
+        Task<User?> GetUserByRefreshTokenAsync(string refreshToken);
     }
 }

@@ -37,7 +37,7 @@ namespace GitViewer.Api.Services
             };
         }
 
-        public async Task<string> GetFileContentAsync(Guid repoId, string? path)
+        public async Task<string> GetFileContentAsync(Guid repoId, string path)
         {
             var repo = await _context.Repository.FindAsync(repoId)
                 ?? throw new KeyNotFoundException();

@@ -2,7 +2,6 @@ using GitViewer.Api.RabbitMQ;
 using GitViewer.Api.Services;
 using GitViewer.Api.Services.Interfaces;
 using GitViewer.DataAccess.Models;
-using Lucene.Net.Support;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
@@ -20,11 +19,9 @@ namespace GitViewer.Api
 
             builder.AddServiceDefaults();
 
-            builder.Services.Configure<AppSettings>(builder.Configuration.GetSection("AppSettings"));
-
             builder.Services.Configure<GitRepoSettings>(builder.Configuration.GetSection("GitRepo"));
 
-            builder.Services.AddScoped<IMessageProducer, RabbitMQProducer>();
+            builder.Services.AddSingleton<IMessageProducer, RabbitMQProducer>();
             builder.Services.AddScoped<IGitFileService, GitFileService>();
             builder.Services.AddScoped<IAuthService, AuthService>();
             builder.Services.AddScoped<IRepositoryService, RepositoryService>();
@@ -134,7 +131,7 @@ namespace GitViewer.Api
                 ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
             };
 
-            options.KnownNetworks.Clear();
+            options.KnownIPNetworks.Clear();
             options.KnownProxies.Clear();
 
             app.UseForwardedHeaders(options);
